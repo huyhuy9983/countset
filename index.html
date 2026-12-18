@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="CountSet" />
+  <title>CountSet — Đếm Rep Pull-up &amp; Push-up</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --pull: #0284c7;
+      --pull-soft: #e0f2fe;
+      --push: #d97706;
+      --push-soft: #fef3c7;
+      --danger: #dc2626;
+      --ok: #15803d;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.4;
+      -webkit-tap-highlight-color: transparent;
+      padding-bottom: calc(24px + env(safe-area-inset-bottom));
+    }
+    .container {
+      max-width: 640px;
+      margin: 0 auto;
+      padding: calc(14px + env(safe-area-inset-top)) 14px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      font-size: 1.25rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+    .backup-actions {
+      display: flex;
+      gap: 6px;
+    }
+    .status {
+      font-size: 0.85rem;
+      min-height: 18px;
+    }
+    .status.ok { color: var(--ok); }
+    .status.err { color: var(--danger); }
+
+    .totals {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .stat-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+    .stat-card.pull { border-top: 4px solid var(--pull); }
+    .stat-card.push { border-top: 4px solid var(--push); }
+    .stat-label {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .stat-value {
+      font-size: 2rem;
+      font-weight: 800;
+      margin: 4px 0 2px;
+    }
+    .stat-sub {
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+    .ex-toggle {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .ex-btn {
+      border: 1.5px solid var(--border);
+      background: #f8fafc;
+      color: var(--text);
+      border-radius: 10px;
+      padding: 10px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      cursor: pointer;
+      min-height: 44px;
+      touch-action: manipulation;
+    }
+    .ex-btn.active[data-ex="pullup"] {
+      background: var(--pull-soft);
+      border-color: var(--pull);
+      color: var(--pull);
+    }
+    .ex-btn.active[data-ex="pushup"] {
+      background: var(--push-soft);
+      border-color: var(--push);
+      color: var(--push);
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    input, button {
+      font-family: inherit;
+    }
+    input[type="date"], input[type="number"] {
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 16px;
+      min-height: 44px;
+      background: #fff;
+      color: var(--text);
+    }
+    .quick-row {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+    .btn {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      min-height: 40px;
+      touch-action: manipulation;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-quick {
+      flex: 1;
+      min-width: 54px;
+      background: #f8fafc;
+    }
+    .btn-add {
+      width: 100%;
+      background: #0f172a;
+      border-color: #0f172a;
+      color: #fff;
+      font-size: 1rem;
+      min-height: 46px;
+    }
+
+    .history-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+    .history-title {
+      font-weight: 700;
+      font-size: 1rem;
+    }
+    .filter-tabs {
+      display: flex;
+      gap: 4px;
+    }
+    .filter-btn {
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      color: var(--muted);
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      min-height: 34px;
+    }
+    .filter-btn.active {
+      background: #0f172a;
+      border-color: #0f172a;
+      color: #fff;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+    }
+    th {
+      text-align: left;
+      font-size: 0.78rem;
+      color: var(--muted);
+      padding: 8px 6px;
+      border-bottom: 1px solid var(--border);
+    }
+    td {
+      padding: 10px 6px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+    tr:last-child td { border-bottom: none; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+    .badge.pullup { background: var(--pull-soft); color: var(--pull); }
+    .badge.pushup { background: var(--push-soft); color: var(--push); }
+    .reps-cell { font-weight: 700; }
+    .btn-del {
+      border: none;
+      background: transparent;
+      color: var(--danger);
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 6px 8px;
+      border-radius: 6px;
+    }
+    .empty {
+      text-align: center;
+      color: var(--muted);
+      padding: 20px 8px;
+      font-size: 0.9rem;
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <header class="header">
+      <div class="brand">CountSet</div>
+      <div class="backup-actions">
+        <button class="btn" id="exportBtn" type="button">Xuất JSON</button>
+        <button class="btn" id="importBtn" type="button">Nhập JSON</button>
+        <input type="file" id="importFile" accept=".json,application/json" hidden />
+      </div>
+    </header>
+
+    <div class="status" id="statusMsg" role="status" aria-live="polite"></div>
+
+    <section class="totals">
+      <div class="stat-card pull">
+        <div class="stat-label">Pull-up</div>
+        <div class="stat-value" id="totalPullup">0</div>
+        <div class="stat-sub" id="todayPullup">Hôm nay: 0 rep</div>
+      </div>
+      <div class="stat-card push">
+        <div class="stat-label">Push-up</div>
+        <div class="stat-value" id="totalPushup">0</div>
+        <div class="stat-sub" id="todayPushup">Hôm nay: 0 rep</div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="ex-toggle">
+        <button class="ex-btn active" data-ex="pullup" type="button">Pull-up</button>
+        <button class="ex-btn" data-ex="pushup" type="button">Push-up</button>
+      </div>
+
+      <form id="repForm">
+        <div class="form-grid">
+          <input type="date" id="dateInput" aria-label="Ngày tháng" required />
+          <input type="number" id="repsInput" inputmode="numeric" min="1" step="1" placeholder="Số rep..." required />
+        </div>
+        <div class="quick-row">
+          <button class="btn btn-quick" data-quick="5" type="button">+5</button>
+          <button class="btn btn-quick" data-quick="10" type="button">+10</button>
+          <button class="btn btn-quick" data-quick="15" type="button">+15</button>
+          <button class="btn btn-quick" data-quick="20" type="button">+20</button>
+        </div>
+        <button class="btn btn-add" type="submit">Thêm vào tổng</button>
+      </form>
+    </section>
+
+    <section class="card">
+      <div class="history-head">
+        <div class="history-title">Lịch sử thực hiện</div>
+        <div class="filter-tabs">
+          <button class="filter-btn active" data-filter="all" type="button">Tất cả</button>
+          <button class="filter-btn" data-filter="pullup" type="button">Pull-up</button>
+          <button class="filter-btn" data-filter="pushup" type="button">Push-up</button>
+        </div>
+      </div>
+      <div id="historyWrap"></div>
+    </section>
+  </main>
+
+  <script>
+    // --- CORE LOGIC START ---
+    const VALID_EXERCISES = new Set(["pullup", "pushup"]);
+    const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+    function computeTotals(logs, todayKey = "") {
+      const totals = { pullup: 0, pushup: 0, todayPullup: 0, todayPushup: 0 };
+      for (const item of logs) {
+        if (item.exercise === "pullup") {
+          totals.pullup += item.reps;
+          if (todayKey && item.date === todayKey) totals.todayPullup += item.reps;
+        } else if (item.exercise === "pushup") {
+          totals.pushup += item.reps;
+          if (todayKey && item.date === todayKey) totals.todayPushup += item.reps;
+        }
+      }
+      return totals;
+    }
+
+    function addEntry(logs, { date, exercise, reps, id }) {
+      const n = Number(reps);
+      if (!DATE_KEY_RE.test(String(date || ""))) {
+        return { ok: false, error: "Ngày tháng không hợp lệ." };
+      }
+      if (!VALID_EXERCISES.has(exercise)) {
+        return { ok: false, error: "Bài tập không hợp lệ." };
+      }
+      if (!Number.isInteger(n) || n <= 0) {
+        return { ok: false, error: "Số rep phải là số nguyên dương." };
+      }
+      const entry = {
+        id: id ?? (Date.now() + Math.random()),
+        date,
+        exercise,
+        reps: n,
+      };
+      return { ok: true, logs: [entry, ...logs], entry };
+    }
+
+    function removeEntry(logs, id) {
+      return logs.filter((item) => item.id !== id);
+    }
+
+    function validateBackupData(data) {
+      if (!data || typeof data !== "object" || Array.isArray(data) || !Array.isArray(data.logs)) {
+        return { ok: false, error: "File JSON không hợp lệ (thiếu danh sách 'logs')." };
+      }
+      const cleanLogs = [];
+      for (const item of data.logs) {
+        if (!item || typeof item !== "object") continue;
+        const n = Number(item.reps);
+        if (!DATE_KEY_RE.test(String(item.date || "")) || !VALID_EXERCISES.has(item.exercise) || !Number.isInteger(n) || n <= 0) {
+          return { ok: false, error: "Dữ liệu trong file JSON có dòng không hợp lệ." };
+        }
+        cleanLogs.push({
+          id: item.id ?? (Date.now() + Math.random()),
+          date: item.date,
+          exercise: item.exercise,
+          reps: n,
+        });
+      }
+      return { ok: true, logs: cleanLogs };
+    }
+    // --- CORE LOGIC END ---
+
+    const STORAGE_KEY = "countset_reps_v1";
+
+    function toDateKey(d) {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${y}-${m}-${day}`;
+    }
+
+    function formatDisplayDate(key) {
+      const [y, m, d] = key.split("-");
+      return `${d}/${m}/${y}`;
+    }
+
+    function loadLogs() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return [];
+        const parsed = JSON.parse(raw);
+        const checked = validateBackupData(parsed);
+        return checked.ok ? checked.logs : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveLogs() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, logs }));
+      } catch (err) {
+        showStatus("Không thể lưu dữ liệu: " + err.message, true);
+      }
+    }
+
+    function showStatus(msg, isError = false) {
+      const el = document.getElementById("statusMsg");
+      el.textContent = msg;
+      el.className = `status ${isError ? "err" : "ok"}`;
+    }
+
+    const todayKey = toDateKey(new Date());
+    let selectedExercise = "pullup";
+    let activeFilter = "all";
+    let logs = loadLogs();
+
+    document.getElementById("dateInput").value = todayKey;
+
+    function render() {
+      const totals = computeTotals(logs, todayKey);
+      document.getElementById("totalPullup").textContent = totals.pullup;
+      document.getElementById("totalPushup").textContent = totals.pushup;
+      document.getElementById("todayPullup").textContent = `Hôm nay: ${totals.todayPullup} rep`;
+      document.getElementById("todayPushup").textContent = `Hôm nay: ${totals.todayPushup} rep`;
+
+      const filtered = activeFilter === "all"
+        ? logs
+        : logs.filter((x) => x.exercise === activeFilter);
+
+      const wrap = document.getElementById("historyWrap");
+      if (filtered.length === 0) {
+        wrap.innerHTML = `<div class="empty">Chưa có lần tập nào được ghi lại.</div>`;
+        return;
+      }
+
+      const table = document.createElement("table");
+      table.innerHTML = `
+        <thead>
+          <tr>
+            <th>Ngày tháng</th>
+            <th>Bài tập</th>
+            <th>Số rep</th>
+            <th></th>
+          </tr>
+        </thead>
+      `;
+      const tbody = document.createElement("tbody");
+
+      filtered.forEach((item) => {
+        const tr = document.createElement("tr");
+
+        const tdDate = document.createElement("td");
+        tdDate.textContent = formatDisplayDate(item.date);
+
+        const tdEx = document.createElement("td");
+        const badge = document.createElement("span");
+        badge.className = `badge ${item.exercise}`;
+        badge.textContent = item.exercise === "pullup" ? "Pull-up" : "Push-up";
+        tdEx.appendChild(badge);
+
+        const tdReps = document.createElement("td");
+        tdReps.className = "reps-cell";
+        tdReps.textContent = `${item.reps} rep`;
+
+        const tdDel = document.createElement("td");
+        tdDel.style.textAlign = "right";
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "btn-del";
+        delBtn.textContent = "Xóa";
+        delBtn.addEventListener("click", () => {
+          logs = removeEntry(logs, item.id);
+          saveLogs();
+          render();
+        });
+        tdDel.appendChild(delBtn);
+
+        tr.append(tdDate, tdEx, tdReps, tdDel);
+        tbody.appendChild(tr);
+      });
+
+      table.appendChild(tbody);
+      wrap.innerHTML = "";
+      wrap.appendChild(table);
+    }
+
+    document.querySelectorAll(".ex-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        selectedExercise = btn.dataset.ex;
+        document.querySelectorAll(".ex-btn").forEach((b) => b.classList.toggle("active", b === btn));
+      });
+    });
+
+    document.querySelectorAll(".btn-quick").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const input = document.getElementById("repsInput");
+        const current = parseInt(input.value, 10) || 0;
+        input.value = current + Number(btn.dataset.quick);
+      });
+    });
+
+    document.querySelectorAll(".filter-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        activeFilter = btn.dataset.filter;
+        document.querySelectorAll(".filter-btn").forEach((b) => b.classList.toggle("active", b === btn));
+        render();
+      });
+    });
+
+    document.getElementById("repForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const date = document.getElementById("dateInput").value;
+      const repsInput = document.getElementById("repsInput");
+      const result = addEntry(logs, {
+        date,
+        exercise: selectedExercise,
+        reps: Number(repsInput.value),
+      });
+      if (!result.ok) {
+        showStatus(result.error, true);
+        return;
+      }
+      logs = result.logs;
+      repsInput.value = "";
+      saveLogs();
+      render();
+      showStatus(`Đã cộng +${result.entry.reps} rep ${selectedExercise === "pullup" ? "Pull-up" : "Push-up"}.`);
+    });
+
+    document.getElementById("exportBtn").addEventListener("click", () => {
+      const payload = { version: 1, exportedAt: new Date().toISOString(), logs };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `countset-${todayKey}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showStatus("Đã xuất file sao lưu JSON.");
+    });
+
+    const importFileInput = document.getElementById("importFile");
+    document.getElementById("importBtn").addEventListener("click", () => {
+      importFileInput.value = "";
+      importFileInput.click();
+    });
+
+    importFileInput.addEventListener("change", async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      try {
+        const parsed = JSON.parse(await file.text());
+        const checked = validateBackupData(parsed);
+        if (!checked.ok) {
+          showStatus(checked.error, true);
+          return;
+        }
+        if (logs.length > 0 && !confirm("Nhập file sẽ thay thế toàn bộ lịch sử hiện tại. Tiếp tục?")) {
+          showStatus("Đã hủy nhập dữ liệu.");
+          return;
+        }
+        logs = checked.logs;
+        saveLogs();
+        render();
+        showStatus("Đã nhập dữ liệu JSON thành công.");
+      } catch {
+        showStatus("Không đọc được file JSON.", true);
+      }
+    });
+
+    if ("serviceWorker" in navigator && (location.protocol === "http:" || location.protocol === "https:")) {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
+
+    render();
+  </script>
+</body>
+</html>

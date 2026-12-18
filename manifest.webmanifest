@@ -1,0 +1,19 @@
+{
+  "name": "CountSet — Đếm Rep Pull-up & Push-up",
+  "short_name": "CountSet",
+  "description": "Đếm số rep Pull-up và Push-up theo ngày tháng, tự động cộng tổng.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "lang": "vi",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
