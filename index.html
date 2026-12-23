@@ -96,6 +96,156 @@
       font-size: 0.8rem;
       color: var(--muted);
     }
+    .progress-track {
+      height: 6px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 8px;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      transition: width 0.2s ease;
+    }
+    .stat-card.pull .progress-fill { background: var(--pull); }
+    .stat-card.push .progress-fill { background: var(--push); }
+    .progress-fill.done { background: var(--ok) !important; }
+
+    .streak-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+    .streak-stats {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .streak-main {
+      font-size: 1.05rem;
+      font-weight: 800;
+    }
+    .streak-best {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    .month-nav {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .month-label {
+      font-size: 0.85rem;
+      font-weight: 700;
+      min-width: 96px;
+      text-align: center;
+    }
+    .btn-nav {
+      padding: 4px 10px;
+      min-height: 32px;
+      font-size: 0.85rem;
+    }
+    .goal-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr auto;
+      gap: 8px;
+      align-items: end;
+      margin-bottom: 12px;
+    }
+    .goal-field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .goal-field label {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    .goal-field input[type="number"] {
+      min-height: 38px;
+      padding: 6px 10px;
+      font-size: 0.92rem;
+    }
+    .cal-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 4px;
+    }
+    .cal-dow {
+      text-align: center;
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--muted);
+      padding-bottom: 2px;
+    }
+    .cal-cell {
+      aspect-ratio: 1;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #f8fafc;
+      color: var(--text);
+      font-size: 0.78rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+      min-height: 34px;
+    }
+    .cal-cell.empty-cell {
+      border: none;
+      background: transparent;
+      cursor: default;
+      pointer-events: none;
+    }
+    .cal-cell.partial {
+      background: var(--push-soft);
+      border-color: #fcd34d;
+      color: #92400e;
+    }
+    .cal-cell.done {
+      background: #dcfce7;
+      border-color: #86efac;
+      color: var(--ok);
+    }
+    .cal-cell.future {
+      opacity: 0.45;
+    }
+    .cal-cell.today {
+      outline: 2px solid #0f172a;
+      outline-offset: -1px;
+    }
+    .cal-legend {
+      display: flex;
+      gap: 12px;
+      margin-top: 8px;
+      font-size: 0.75rem;
+      color: var(--muted);
+      flex-wrap: wrap;
+    }
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .legend-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+    }
+    .legend-dot.partial { background: var(--push-soft); border-color: #fcd34d; }
+    .legend-dot.done { background: #dcfce7; border-color: #86efac; }
 
     .card {
       background: var(--card);
@@ -282,11 +432,48 @@
         <div class="stat-label">Pull-up</div>
         <div class="stat-value" id="totalPullup">0</div>
         <div class="stat-sub" id="todayPullup">Hôm nay: 0 rep</div>
+        <div class="progress-track" id="pullProgressWrap" hidden>
+          <div class="progress-fill" id="pullProgressFill"></div>
+        </div>
       </div>
       <div class="stat-card push">
         <div class="stat-label">Push-up</div>
         <div class="stat-value" id="totalPushup">0</div>
         <div class="stat-sub" id="todayPushup">Hôm nay: 0 rep</div>
+        <div class="progress-track" id="pushProgressWrap" hidden>
+          <div class="progress-fill" id="pushProgressFill"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="streak-head">
+        <div class="streak-stats">
+          <span class="streak-main" id="streakCurrent">Streak: 0 ngày</span>
+          <span class="streak-best" id="streakBest">Kỷ lục: 0 ngày</span>
+        </div>
+        <div class="month-nav">
+          <button class="btn btn-nav" id="prevMonthBtn" type="button" aria-label="Tháng trước">&lt;</button>
+          <span class="month-label" id="monthLabel"></span>
+          <button class="btn btn-nav" id="nextMonthBtn" type="button" aria-label="Tháng sau">&gt;</button>
+        </div>
+      </div>
+      <form class="goal-row" id="goalForm">
+        <div class="goal-field">
+          <label for="goalPullInput">Mục tiêu Pull-up/ngày</label>
+          <input type="number" id="goalPullInput" inputmode="numeric" min="0" step="1" placeholder="0 = tắt" />
+        </div>
+        <div class="goal-field">
+          <label for="goalPushInput">Mục tiêu Push-up/ngày</label>
+          <input type="number" id="goalPushInput" inputmode="numeric" min="0" step="1" placeholder="0 = tắt" />
+        </div>
+        <button class="btn" type="submit">Lưu</button>
+      </form>
+      <div class="cal-grid" id="calGrid"></div>
+      <div class="cal-legend">
+        <span class="legend-item"><span class="legend-dot"></span>Chưa tập</span>
+        <span class="legend-item"><span class="legend-dot partial"></span>Có tập</span>
+        <span class="legend-item"><span class="legend-dot done"></span>Đạt mục tiêu</span>
       </div>
     </section>
 
@@ -367,6 +554,83 @@
       return logs.filter((item) => item.id !== id);
     }
 
+    function normalizeGoals(raw) {
+      const toGoal = (v) => {
+        const n = Number(v);
+        return Number.isInteger(n) && n > 0 ? n : 0;
+      };
+      if (!raw || typeof raw !== "object") return { pullup: 0, pushup: 0 };
+      return { pullup: toGoal(raw.pullup), pushup: toGoal(raw.pushup) };
+    }
+
+    function shiftDateKey(dateKey, deltaDays) {
+      const [y, m, d] = dateKey.split("-").map(Number);
+      const dt = new Date(Date.UTC(y, m - 1, d + deltaDays));
+      const yy = dt.getUTCFullYear();
+      const mm = String(dt.getUTCMonth() + 1).padStart(2, "0");
+      const dd = String(dt.getUTCDate()).padStart(2, "0");
+      return `${yy}-${mm}-${dd}`;
+    }
+
+    function getDailyTotals(logs) {
+      const byDate = {};
+      for (const item of logs) {
+        if (!byDate[item.date]) byDate[item.date] = { pullup: 0, pushup: 0, total: 0 };
+        if (item.exercise === "pullup") byDate[item.date].pullup += item.reps;
+        else if (item.exercise === "pushup") byDate[item.date].pushup += item.reps;
+        byDate[item.date].total += item.reps;
+      }
+      return byDate;
+    }
+
+    function isDayQualified(dayTotals, goals) {
+      if (!dayTotals || dayTotals.total <= 0) return false;
+      const g = normalizeGoals(goals);
+      if (g.pullup === 0 && g.pushup === 0) return true;
+      return (g.pullup === 0 || dayTotals.pullup >= g.pullup) &&
+        (g.pushup === 0 || dayTotals.pushup >= g.pushup);
+    }
+
+    function computeStreaks(logs, todayKey, goals) {
+      const byDate = getDailyTotals(logs);
+      const qualified = Object.keys(byDate)
+        .filter((k) => isDayQualified(byDate[k], goals))
+        .sort();
+      const qualifiedSet = new Set(qualified);
+
+      let current = 0;
+      let cursor = qualifiedSet.has(todayKey)
+        ? todayKey
+        : (qualifiedSet.has(shiftDateKey(todayKey, -1)) ? shiftDateKey(todayKey, -1) : null);
+      while (cursor && qualifiedSet.has(cursor)) {
+        current += 1;
+        cursor = shiftDateKey(cursor, -1);
+      }
+
+      let best = 0;
+      let run = 0;
+      let prev = null;
+      for (const key of qualified) {
+        run = prev && shiftDateKey(prev, 1) === key ? run + 1 : 1;
+        if (run > best) best = run;
+        prev = key;
+      }
+
+      return { current, best, todayDone: qualifiedSet.has(todayKey) };
+    }
+
+    function buildMonthGrid(year, monthIndex) {
+      const firstDay = new Date(Date.UTC(year, monthIndex, 1)).getUTCDay();
+      const leading = (firstDay + 6) % 7; // T2 = 0 .. CN = 6
+      const daysInMonth = new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();
+      const cells = Array(leading).fill(null);
+      const mm = String(monthIndex + 1).padStart(2, "0");
+      for (let d = 1; d <= daysInMonth; d++) {
+        cells.push(`${year}-${mm}-${String(d).padStart(2, "0")}`);
+      }
+      return cells;
+    }
+
     function validateBackupData(data) {
       if (!data || typeof data !== "object" || Array.isArray(data) || !Array.isArray(data.logs)) {
         return { ok: false, error: "File JSON không hợp lệ (thiếu danh sách 'logs')." };
@@ -385,7 +649,8 @@
           reps: n,
         });
       }
-      return { ok: true, logs: cleanLogs };
+      const hasGoals = data.goals && typeof data.goals === "object" && !Array.isArray(data.goals);
+      return { ok: true, logs: cleanLogs, goals: hasGoals ? normalizeGoals(data.goals) : null };
     }
     // --- CORE LOGIC END ---
 
@@ -403,21 +668,23 @@
       return `${d}/${m}/${y}`;
     }
 
-    function loadLogs() {
+    function loadState() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return [];
+        if (!raw) return { logs: [], goals: { pullup: 0, pushup: 0 } };
         const parsed = JSON.parse(raw);
         const checked = validateBackupData(parsed);
-        return checked.ok ? checked.logs : [];
+        return checked.ok
+          ? { logs: checked.logs, goals: checked.goals ?? { pullup: 0, pushup: 0 } }
+          : { logs: [], goals: { pullup: 0, pushup: 0 } };
       } catch {
-        return [];
+        return { logs: [], goals: { pullup: 0, pushup: 0 } };
       }
     }
 
     function saveLogs() {
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, logs }));
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, logs, goals }));
       } catch (err) {
         showStatus("Không thể lưu dữ liệu: " + err.message, true);
       }
@@ -429,19 +696,91 @@
       el.className = `status ${isError ? "err" : "ok"}`;
     }
 
-    const todayKey = toDateKey(new Date());
+    const now = new Date();
+    const todayKey = toDateKey(now);
     let selectedExercise = "pullup";
     let activeFilter = "all";
-    let logs = loadLogs();
+    let viewYear = now.getFullYear();
+    let viewMonth = now.getMonth();
+    const initialState = loadState();
+    let logs = initialState.logs;
+    let goals = initialState.goals;
 
     document.getElementById("dateInput").value = todayKey;
+    document.getElementById("goalPullInput").value = goals.pullup || "";
+    document.getElementById("goalPushInput").value = goals.pushup || "";
+
+    function updateProgress(wrapId, fillId, value, target) {
+      const wrap = document.getElementById(wrapId);
+      const fill = document.getElementById(fillId);
+      if (target <= 0) {
+        wrap.hidden = true;
+        return;
+      }
+      wrap.hidden = false;
+      const pct = Math.min(100, Math.round((value / target) * 100));
+      fill.style.width = `${pct}%`;
+      fill.classList.toggle("done", value >= target);
+    }
+
+    function renderCalendar() {
+      const byDate = getDailyTotals(logs);
+      const streak = computeStreaks(logs, todayKey, goals);
+      document.getElementById("streakCurrent").textContent = `Streak: ${streak.current} ngày`;
+      document.getElementById("streakBest").textContent = `Kỷ lục: ${streak.best} ngày`;
+      document.getElementById("monthLabel").textContent = `Tháng ${String(viewMonth + 1).padStart(2, "0")}/${viewYear}`;
+
+      const grid = document.getElementById("calGrid");
+      grid.innerHTML = "";
+      for (const dow of ["T2", "T3", "T4", "T5", "T6", "T7", "CN"]) {
+        const el = document.createElement("div");
+        el.className = "cal-dow";
+        el.textContent = dow;
+        grid.appendChild(el);
+      }
+
+      for (const key of buildMonthGrid(viewYear, viewMonth)) {
+        if (!key) {
+          const empty = document.createElement("div");
+          empty.className = "cal-cell empty-cell";
+          grid.appendChild(empty);
+          continue;
+        }
+        const day = byDate[key];
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "cal-cell";
+        btn.textContent = String(Number(key.slice(8, 10)));
+        if (day && day.total > 0) {
+          btn.classList.add(isDayQualified(day, goals) ? "done" : "partial");
+          btn.title = `${formatDisplayDate(key)}: ${day.pullup} pull-up, ${day.pushup} push-up`;
+        } else {
+          btn.title = `${formatDisplayDate(key)}: chưa tập`;
+        }
+        if (key === todayKey) btn.classList.add("today");
+        if (key > todayKey) btn.classList.add("future");
+        btn.addEventListener("click", () => {
+          document.getElementById("dateInput").value = key;
+          const info = day ? `${day.pullup} pull-up, ${day.pushup} push-up` : "chưa có rep nào";
+          showStatus(`${formatDisplayDate(key)}: ${info}.`);
+        });
+        grid.appendChild(btn);
+      }
+    }
 
     function render() {
       const totals = computeTotals(logs, todayKey);
       document.getElementById("totalPullup").textContent = totals.pullup;
       document.getElementById("totalPushup").textContent = totals.pushup;
-      document.getElementById("todayPullup").textContent = `Hôm nay: ${totals.todayPullup} rep`;
-      document.getElementById("todayPushup").textContent = `Hôm nay: ${totals.todayPushup} rep`;
+      document.getElementById("todayPullup").textContent = goals.pullup > 0
+        ? `Hôm nay: ${totals.todayPullup}/${goals.pullup} rep`
+        : `Hôm nay: ${totals.todayPullup} rep`;
+      document.getElementById("todayPushup").textContent = goals.pushup > 0
+        ? `Hôm nay: ${totals.todayPushup}/${goals.pushup} rep`
+        : `Hôm nay: ${totals.todayPushup} rep`;
+      updateProgress("pullProgressWrap", "pullProgressFill", totals.todayPullup, goals.pullup);
+      updateProgress("pushProgressWrap", "pushProgressFill", totals.todayPushup, goals.pushup);
+      renderCalendar();
 
       const filtered = activeFilter === "all"
         ? logs
@@ -547,8 +886,33 @@
       showStatus(`Đã cộng +${result.entry.reps} rep ${selectedExercise === "pullup" ? "Pull-up" : "Push-up"}.`);
     });
 
+    document.getElementById("goalForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      goals = normalizeGoals({
+        pullup: document.getElementById("goalPullInput").value,
+        pushup: document.getElementById("goalPushInput").value,
+      });
+      document.getElementById("goalPullInput").value = goals.pullup || "";
+      document.getElementById("goalPushInput").value = goals.pushup || "";
+      saveLogs();
+      render();
+      showStatus(goals.pullup || goals.pushup ? "Đã lưu mục tiêu ngày." : "Đã tắt mục tiêu ngày (chỉ cần có tập là tính streak).");
+    });
+
+    document.getElementById("prevMonthBtn").addEventListener("click", () => {
+      viewMonth -= 1;
+      if (viewMonth < 0) { viewMonth = 11; viewYear -= 1; }
+      renderCalendar();
+    });
+
+    document.getElementById("nextMonthBtn").addEventListener("click", () => {
+      viewMonth += 1;
+      if (viewMonth > 11) { viewMonth = 0; viewYear += 1; }
+      renderCalendar();
+    });
+
     document.getElementById("exportBtn").addEventListener("click", () => {
-      const payload = { version: 1, exportedAt: new Date().toISOString(), logs };
+      const payload = { version: 1, exportedAt: new Date().toISOString(), logs, goals };
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
@@ -580,6 +944,11 @@
           return;
         }
         logs = checked.logs;
+        if (checked.goals) {
+          goals = checked.goals;
+          document.getElementById("goalPullInput").value = goals.pullup || "";
+          document.getElementById("goalPushInput").value = goals.pushup || "";
+        }
         saveLogs();
         render();
         showStatus("Đã nhập dữ liệu JSON thành công.");
