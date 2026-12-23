@@ -109,9 +109,55 @@
       border-radius: 999px;
       transition: width 0.2s ease;
     }
+    .goal-summary {
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px dashed var(--border);
+    }
+    .goal-summary-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 6px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      flex-wrap: wrap;
+    }
+    .goal-summary-meta {
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .goal-summary .progress-track {
+      height: 6px;
+      margin-top: 6px;
+    }
     .stat-card.pull .progress-fill { background: var(--pull); }
     .stat-card.push .progress-fill { background: var(--push); }
     .progress-fill.done { background: var(--ok) !important; }
+    .goal-form {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .goal-item {
+      display: grid;
+      grid-template-columns: 74px 1fr 1fr;
+      gap: 6px;
+      align-items: center;
+    }
+    .goal-item input[type="number"],
+    .goal-item input[type="date"] {
+      min-height: 36px;
+      padding: 6px 8px;
+      font-size: 0.85rem;
+    }
+    .goal-save {
+      width: 100%;
+      min-height: 38px;
+    }
 
     .streak-head {
       display: flex;
@@ -169,10 +215,11 @@
       font-weight: 600;
       color: var(--muted);
     }
-    .goal-field input[type="number"] {
+    .goal-field input[type="number"],
+    .goal-field input[type="date"] {
       min-height: 38px;
       padding: 6px 10px;
-      font-size: 0.92rem;
+      font-size: 0.9rem;
     }
     .cal-grid {
       display: grid;
@@ -432,16 +479,30 @@
         <div class="stat-label">Pull-up</div>
         <div class="stat-value" id="totalPullup">0</div>
         <div class="stat-sub" id="todayPullup">Hôm nay: 0 rep</div>
-        <div class="progress-track" id="pullProgressWrap" hidden>
-          <div class="progress-fill" id="pullProgressFill"></div>
+        <div class="goal-summary" id="pullGoalSummary" hidden>
+          <div class="goal-summary-top">
+            <span id="pullGoalText"></span>
+            <span id="pullGoalPct"></span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="pullGoalFill"></div>
+          </div>
+          <div class="goal-summary-meta" id="pullGoalMeta"></div>
         </div>
       </div>
       <div class="stat-card push">
         <div class="stat-label">Push-up</div>
         <div class="stat-value" id="totalPushup">0</div>
         <div class="stat-sub" id="todayPushup">Hôm nay: 0 rep</div>
-        <div class="progress-track" id="pushProgressWrap" hidden>
-          <div class="progress-fill" id="pushProgressFill"></div>
+        <div class="goal-summary" id="pushGoalSummary" hidden>
+          <div class="goal-summary-top">
+            <span id="pushGoalText"></span>
+            <span id="pushGoalPct"></span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="pushGoalFill"></div>
+          </div>
+          <div class="goal-summary-meta" id="pushGoalMeta"></div>
         </div>
       </div>
     </section>
@@ -458,22 +519,23 @@
           <button class="btn btn-nav" id="nextMonthBtn" type="button" aria-label="Tháng sau">&gt;</button>
         </div>
       </div>
-      <form class="goal-row" id="goalForm">
-        <div class="goal-field">
-          <label for="goalPullInput">Mục tiêu Pull-up/ngày</label>
-          <input type="number" id="goalPullInput" inputmode="numeric" min="0" step="1" placeholder="0 = tắt" />
+      <form class="goal-form" id="goalForm">
+        <div class="goal-item">
+          <span class="badge pullup">Pull-up</span>
+          <input type="number" id="goalPullTarget" inputmode="numeric" min="0" step="1" placeholder="Mục tiêu rep" aria-label="Mục tiêu Pull-up" />
+          <input type="date" id="goalPullDeadline" aria-label="Mốc thời gian Pull-up" />
         </div>
-        <div class="goal-field">
-          <label for="goalPushInput">Mục tiêu Push-up/ngày</label>
-          <input type="number" id="goalPushInput" inputmode="numeric" min="0" step="1" placeholder="0 = tắt" />
+        <div class="goal-item">
+          <span class="badge pushup">Push-up</span>
+          <input type="number" id="goalPushTarget" inputmode="numeric" min="0" step="1" placeholder="Mục tiêu rep" aria-label="Mục tiêu Push-up" />
+          <input type="date" id="goalPushDeadline" aria-label="Mốc thời gian Push-up" />
         </div>
-        <button class="btn" type="submit">Lưu</button>
+        <button class="btn goal-save" type="submit">Lưu mục tiêu</button>
       </form>
       <div class="cal-grid" id="calGrid"></div>
       <div class="cal-legend">
         <span class="legend-item"><span class="legend-dot"></span>Chưa tập</span>
-        <span class="legend-item"><span class="legend-dot partial"></span>Có tập</span>
-        <span class="legend-item"><span class="legend-dot done"></span>Đạt mục tiêu</span>
+        <span class="legend-item"><span class="legend-dot done"></span>Đã tập</span>
       </div>
     </section>
 
@@ -554,13 +616,56 @@
       return logs.filter((item) => item.id !== id);
     }
 
+    function normalizeGoal(raw) {
+      if (!raw || typeof raw !== "object") return { target: 0, deadline: "" };
+      const n = Number(raw.target);
+      const target = Number.isInteger(n) && n > 0 ? n : 0;
+      const deadline = DATE_KEY_RE.test(String(raw.deadline || "")) ? String(raw.deadline) : "";
+      return { target, deadline };
+    }
+
     function normalizeGoals(raw) {
-      const toGoal = (v) => {
-        const n = Number(v);
-        return Number.isInteger(n) && n > 0 ? n : 0;
+      if (!raw || typeof raw !== "object") {
+        return { pullup: { target: 0, deadline: "" }, pushup: { target: 0, deadline: "" } };
+      }
+      return {
+        pullup: normalizeGoal(raw.pullup),
+        pushup: normalizeGoal(raw.pushup),
       };
-      if (!raw || typeof raw !== "object") return { pullup: 0, pushup: 0 };
-      return { pullup: toGoal(raw.pullup), pushup: toGoal(raw.pushup) };
+    }
+
+    function diffDateKeys(fromKey, toKey) {
+      const toUtcMs = (key) => {
+        const [y, m, d] = key.split("-").map(Number);
+        return Date.UTC(y, m - 1, d);
+      };
+      return Math.round((toUtcMs(toKey) - toUtcMs(fromKey)) / 86400000);
+    }
+
+    function computeGoalProgress(logs, exercise, goal, todayKey) {
+      const g = normalizeGoal(goal);
+      if (g.target <= 0) return null;
+      let current = 0;
+      for (const item of logs) {
+        if (item.exercise !== exercise) continue;
+        if (!g.deadline || item.date <= g.deadline) current += item.reps;
+      }
+      const remaining = Math.max(0, g.target - current);
+      const percent = Math.min(100, Math.round((current / g.target) * 100));
+      const daysLeft = g.deadline ? diffDateKeys(todayKey, g.deadline) : null;
+      const perDay = remaining > 0 && daysLeft !== null && daysLeft >= 0
+        ? Math.ceil(remaining / (daysLeft + 1))
+        : null;
+      return {
+        target: g.target,
+        deadline: g.deadline,
+        current,
+        remaining,
+        percent,
+        daysLeft,
+        perDay,
+        done: current >= g.target,
+      };
     }
 
     function shiftDateKey(dateKey, deltaDays) {
@@ -583,26 +688,18 @@
       return byDate;
     }
 
-    function isDayQualified(dayTotals, goals) {
-      if (!dayTotals || dayTotals.total <= 0) return false;
-      const g = normalizeGoals(goals);
-      if (g.pullup === 0 && g.pushup === 0) return true;
-      return (g.pullup === 0 || dayTotals.pullup >= g.pullup) &&
-        (g.pushup === 0 || dayTotals.pushup >= g.pushup);
-    }
-
-    function computeStreaks(logs, todayKey, goals) {
+    function computeStreaks(logs, todayKey) {
       const byDate = getDailyTotals(logs);
-      const qualified = Object.keys(byDate)
-        .filter((k) => isDayQualified(byDate[k], goals))
+      const activeDays = Object.keys(byDate)
+        .filter((k) => byDate[k].total > 0)
         .sort();
-      const qualifiedSet = new Set(qualified);
+      const activeSet = new Set(activeDays);
 
       let current = 0;
-      let cursor = qualifiedSet.has(todayKey)
+      let cursor = activeSet.has(todayKey)
         ? todayKey
-        : (qualifiedSet.has(shiftDateKey(todayKey, -1)) ? shiftDateKey(todayKey, -1) : null);
-      while (cursor && qualifiedSet.has(cursor)) {
+        : (activeSet.has(shiftDateKey(todayKey, -1)) ? shiftDateKey(todayKey, -1) : null);
+      while (cursor && activeSet.has(cursor)) {
         current += 1;
         cursor = shiftDateKey(cursor, -1);
       }
@@ -610,13 +707,13 @@
       let best = 0;
       let run = 0;
       let prev = null;
-      for (const key of qualified) {
+      for (const key of activeDays) {
         run = prev && shiftDateKey(prev, 1) === key ? run + 1 : 1;
         if (run > best) best = run;
         prev = key;
       }
 
-      return { current, best, todayDone: qualifiedSet.has(todayKey) };
+      return { current, best, todayDone: activeSet.has(todayKey) };
     }
 
     function buildMonthGrid(year, monthIndex) {
@@ -669,16 +766,17 @@
     }
 
     function loadState() {
+      const emptyGoals = normalizeGoals(null);
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return { logs: [], goals: { pullup: 0, pushup: 0 } };
+        if (!raw) return { logs: [], goals: emptyGoals };
         const parsed = JSON.parse(raw);
         const checked = validateBackupData(parsed);
         return checked.ok
-          ? { logs: checked.logs, goals: checked.goals ?? { pullup: 0, pushup: 0 } }
-          : { logs: [], goals: { pullup: 0, pushup: 0 } };
+          ? { logs: checked.logs, goals: checked.goals ?? emptyGoals }
+          : { logs: [], goals: emptyGoals };
       } catch {
-        return { logs: [], goals: { pullup: 0, pushup: 0 } };
+        return { logs: [], goals: emptyGoals };
       }
     }
 
@@ -706,26 +804,47 @@
     let logs = initialState.logs;
     let goals = initialState.goals;
 
-    document.getElementById("dateInput").value = todayKey;
-    document.getElementById("goalPullInput").value = goals.pullup || "";
-    document.getElementById("goalPushInput").value = goals.pushup || "";
+    function syncGoalInputs() {
+      document.getElementById("goalPullTarget").value = goals.pullup.target || "";
+      document.getElementById("goalPullDeadline").value = goals.pullup.deadline || "";
+      document.getElementById("goalPushTarget").value = goals.pushup.target || "";
+      document.getElementById("goalPushDeadline").value = goals.pushup.deadline || "";
+    }
 
-    function updateProgress(wrapId, fillId, value, target) {
-      const wrap = document.getElementById(wrapId);
-      const fill = document.getElementById(fillId);
-      if (target <= 0) {
+    document.getElementById("dateInput").value = todayKey;
+    syncGoalInputs();
+
+    function renderExerciseGoal(prefix, exercise, goal) {
+      const wrap = document.getElementById(`${prefix}GoalSummary`);
+      const progress = computeGoalProgress(logs, exercise, goal, todayKey);
+      if (!progress) {
         wrap.hidden = true;
         return;
       }
       wrap.hidden = false;
-      const pct = Math.min(100, Math.round((value / target) * 100));
-      fill.style.width = `${pct}%`;
-      fill.classList.toggle("done", value >= target);
+      document.getElementById(`${prefix}GoalText`).textContent = `${progress.current}/${progress.target}`;
+      document.getElementById(`${prefix}GoalPct`).textContent = `${progress.percent}%`;
+      const fill = document.getElementById(`${prefix}GoalFill`);
+      fill.style.width = `${progress.percent}%`;
+      fill.classList.toggle("done", progress.done);
+
+      const meta = document.getElementById(`${prefix}GoalMeta`);
+      if (progress.done) {
+        meta.textContent = "Đã đạt mục tiêu!";
+      } else if (!progress.deadline) {
+        meta.textContent = `Thiếu ${progress.remaining} rep`;
+      } else if (progress.daysLeft < 0) {
+        meta.textContent = `Quá hạn ${Math.abs(progress.daysLeft)} ngày · thiếu ${progress.remaining}`;
+      } else if (progress.daysLeft === 0) {
+        meta.textContent = `Hạn cuối hôm nay · thiếu ${progress.remaining}`;
+      } else {
+        meta.textContent = `Còn ${progress.daysLeft} ngày · ~${progress.perDay}/ngày`;
+      }
     }
 
     function renderCalendar() {
       const byDate = getDailyTotals(logs);
-      const streak = computeStreaks(logs, todayKey, goals);
+      const streak = computeStreaks(logs, todayKey);
       document.getElementById("streakCurrent").textContent = `Streak: ${streak.current} ngày`;
       document.getElementById("streakBest").textContent = `Kỷ lục: ${streak.best} ngày`;
       document.getElementById("monthLabel").textContent = `Tháng ${String(viewMonth + 1).padStart(2, "0")}/${viewYear}`;
@@ -752,7 +871,7 @@
         btn.className = "cal-cell";
         btn.textContent = String(Number(key.slice(8, 10)));
         if (day && day.total > 0) {
-          btn.classList.add(isDayQualified(day, goals) ? "done" : "partial");
+          btn.classList.add("done");
           btn.title = `${formatDisplayDate(key)}: ${day.pullup} pull-up, ${day.pushup} push-up`;
         } else {
           btn.title = `${formatDisplayDate(key)}: chưa tập`;
@@ -772,14 +891,10 @@
       const totals = computeTotals(logs, todayKey);
       document.getElementById("totalPullup").textContent = totals.pullup;
       document.getElementById("totalPushup").textContent = totals.pushup;
-      document.getElementById("todayPullup").textContent = goals.pullup > 0
-        ? `Hôm nay: ${totals.todayPullup}/${goals.pullup} rep`
-        : `Hôm nay: ${totals.todayPullup} rep`;
-      document.getElementById("todayPushup").textContent = goals.pushup > 0
-        ? `Hôm nay: ${totals.todayPushup}/${goals.pushup} rep`
-        : `Hôm nay: ${totals.todayPushup} rep`;
-      updateProgress("pullProgressWrap", "pullProgressFill", totals.todayPullup, goals.pullup);
-      updateProgress("pushProgressWrap", "pushProgressFill", totals.todayPushup, goals.pushup);
+      document.getElementById("todayPullup").textContent = `Hôm nay: ${totals.todayPullup} rep`;
+      document.getElementById("todayPushup").textContent = `Hôm nay: ${totals.todayPushup} rep`;
+      renderExerciseGoal("pull", "pullup", goals.pullup);
+      renderExerciseGoal("push", "pushup", goals.pushup);
       renderCalendar();
 
       const filtered = activeFilter === "all"
@@ -889,14 +1004,19 @@
     document.getElementById("goalForm").addEventListener("submit", (e) => {
       e.preventDefault();
       goals = normalizeGoals({
-        pullup: document.getElementById("goalPullInput").value,
-        pushup: document.getElementById("goalPushInput").value,
+        pullup: {
+          target: document.getElementById("goalPullTarget").value,
+          deadline: document.getElementById("goalPullDeadline").value,
+        },
+        pushup: {
+          target: document.getElementById("goalPushTarget").value,
+          deadline: document.getElementById("goalPushDeadline").value,
+        },
       });
-      document.getElementById("goalPullInput").value = goals.pullup || "";
-      document.getElementById("goalPushInput").value = goals.pushup || "";
+      syncGoalInputs();
       saveLogs();
       render();
-      showStatus(goals.pullup || goals.pushup ? "Đã lưu mục tiêu ngày." : "Đã tắt mục tiêu ngày (chỉ cần có tập là tính streak).");
+      showStatus("Đã lưu mục tiêu Pull-up & Push-up.");
     });
 
     document.getElementById("prevMonthBtn").addEventListener("click", () => {
@@ -946,8 +1066,7 @@
         logs = checked.logs;
         if (checked.goals) {
           goals = checked.goals;
-          document.getElementById("goalPullInput").value = goals.pullup || "";
-          document.getElementById("goalPushInput").value = goals.pushup || "";
+          syncGoalInputs();
         }
         saveLogs();
         render();

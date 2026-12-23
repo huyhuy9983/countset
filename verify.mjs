@@ -13,14 +13,16 @@ const {
   addEntry,
   removeEntry,
   validateBackupData,
+  normalizeGoal,
   normalizeGoals,
+  diffDateKeys,
+  computeGoalProgress,
   shiftDateKey,
   getDailyTotals,
-  isDayQualified,
   computeStreaks,
   buildMonthGrid,
 } = new Function(
-  `${match[0]}\nreturn { computeTotals, addEntry, removeEntry, validateBackupData, normalizeGoals, shiftDateKey, getDailyTotals, isDayQualified, computeStreaks, buildMonthGrid };`
+  `${match[0]}\nreturn { computeTotals, addEntry, removeEntry, validateBackupData, normalizeGoal, normalizeGoals, diffDateKeys, computeGoalProgress, shiftDateKey, getDailyTotals, computeStreaks, buildMonthGrid };`
 )();
 
 const fullScript = html.match(/<script>([\s\S]*?)<\/script>/);
@@ -70,9 +72,15 @@ assert.equal(validBackup.logs.length, 2);
 assert.equal(validateBackupData(null).ok, false);
 assert.equal(validateBackupData({ logs: [{ date: "2026-12-18", exercise: "pullup", reps: -5 }] }).ok, false);
 
-// 5. Test goals & streak
-assert.deepEqual(normalizeGoals({ pullup: 20, pushup: -5 }), { pullup: 20, pushup: 0 });
-assert.deepEqual(normalizeGoals({ pullup: 10.5, pushup: "30" }), { pullup: 0, pushup: 30 });
+// 5. Test separate goals & streak
+assert.deepEqual(normalizeGoal({ target: 1000, deadline: "2026-12-31" }), { target: 1000, deadline: "2026-12-31" });
+assert.deepEqual(normalizeGoal({ target: -10, deadline: "bad-date" }), { target: 0, deadline: "" });
+assert.deepEqual(normalizeGoals({ pullup: { target: 100, deadline: "2026-12-31" }, pushup: { target: 300, deadline: "" } }), {
+  pullup: { target: 100, deadline: "2026-12-31" },
+  pushup: { target: 300, deadline: "" },
+});
+assert.equal(diffDateKeys("2026-12-23", "2026-12-31"), 8);
+assert.equal(diffDateKeys("2026-12-31", "2026-12-23"), -8);
 assert.equal(shiftDateKey("2026-12-31", 1), "2027-01-01");
 assert.equal(shiftDateKey("2027-01-01", -1), "2026-12-31");
 
@@ -86,33 +94,57 @@ const streakLogs = [
   { id: 16, date: "2026-12-13", exercise: "pushup", reps: 20 },
   { id: 17, date: "2026-12-12", exercise: "pushup", reps: 20 },
 ];
-const daily = getDailyTotals(streakLogs);
-assert.equal(isDayQualified(daily["2026-12-22"], { pullup: 10, pushup: 20 }), true);
-assert.equal(isDayQualified(daily["2026-12-21"], { pullup: 10, pushup: 0 }), false);
-assert.deepEqual(computeStreaks(streakLogs, "2026-12-23", { pullup: 0, pushup: 0 }), {
+assert.equal(getDailyTotals(streakLogs)["2026-12-22"].total, 40);
+assert.deepEqual(computeStreaks(streakLogs, "2026-12-23"), {
   current: 3,
   best: 4,
   todayDone: true,
 });
-assert.deepEqual(computeStreaks(streakLogs, "2026-12-24", { pullup: 0, pushup: 0 }), {
+assert.deepEqual(computeStreaks(streakLogs, "2026-12-24"), {
   current: 3,
   best: 4,
   todayDone: false,
 });
-assert.deepEqual(computeStreaks(streakLogs, "2026-12-25", { pullup: 0, pushup: 0 }), {
+assert.deepEqual(computeStreaks(streakLogs, "2026-12-25"), {
   current: 0,
   best: 4,
   todayDone: false,
 });
-assert.deepEqual(computeStreaks(streakLogs, "2026-12-23", { pullup: 10, pushup: 20 }), {
-  current: 1,
-  best: 1,
-  todayDone: false,
-});
 
-const backupWithGoals = validateBackupData({ logs, goals: { pullup: 15, pushup: 40 } });
+assert.equal(computeGoalProgress(streakLogs, "pullup", { target: 0, deadline: "2026-12-31" }, "2026-12-23"), null);
+assert.deepEqual(computeGoalProgress(streakLogs, "pullup", { target: 50, deadline: "2026-12-31" }, "2026-12-23"), {
+  target: 50,
+  deadline: "2026-12-31",
+  current: 25,
+  remaining: 25,
+  percent: 50,
+  daysLeft: 8,
+  perDay: 3,
+  done: false,
+});
+assert.deepEqual(computeGoalProgress(streakLogs, "pushup", { target: 100, deadline: "2026-12-31" }, "2026-12-23"), {
+  target: 100,
+  deadline: "2026-12-31",
+  current: 110,
+  remaining: 0,
+  percent: 100,
+  daysLeft: 8,
+  perDay: null,
+  done: true,
+});
+// Không tính log sau mốc thời gian
+const futureLog = [...streakLogs, { id: 18, date: "2027-01-05", exercise: "pullup", reps: 500 }];
+assert.equal(computeGoalProgress(futureLog, "pullup", { target: 50, deadline: "2026-12-31" }, "2026-12-23").current, 25);
+
+const backupWithGoals = validateBackupData({
+  logs,
+  goals: { pullup: { target: 500, deadline: "2026-12-31" }, pushup: { target: 1000, deadline: "2027-01-31" } },
+});
 assert.equal(backupWithGoals.ok, true);
-assert.deepEqual(backupWithGoals.goals, { pullup: 15, pushup: 40 });
+assert.deepEqual(backupWithGoals.goals, {
+  pullup: { target: 500, deadline: "2026-12-31" },
+  pushup: { target: 1000, deadline: "2027-01-31" },
+});
 assert.equal(validateBackupData({ logs }).goals, null);
 
 const dec2026 = buildMonthGrid(2026, 11); // 2026-12-01 là Thứ 3 => 1 ô null đầu tháng
