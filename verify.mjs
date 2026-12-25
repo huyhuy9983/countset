@@ -19,10 +19,11 @@ const {
   computeGoalProgress,
   shiftDateKey,
   getDailyTotals,
+  buildDailyHistoryRows,
   computeStreaks,
   buildMonthGrid,
 } = new Function(
-  `${match[0]}\nreturn { computeTotals, addEntry, removeEntry, validateBackupData, normalizeGoal, normalizeGoals, diffDateKeys, computeGoalProgress, shiftDateKey, getDailyTotals, computeStreaks, buildMonthGrid };`
+  `${match[0]}\nreturn { computeTotals, addEntry, removeEntry, validateBackupData, normalizeGoal, normalizeGoals, diffDateKeys, computeGoalProgress, shiftDateKey, getDailyTotals, buildDailyHistoryRows, computeStreaks, buildMonthGrid };`
 )();
 
 const fullScript = html.match(/<script>([\s\S]*?)<\/script>/);
@@ -94,7 +95,38 @@ const streakLogs = [
   { id: 16, date: "2026-12-13", exercise: "pushup", reps: 20 },
   { id: 17, date: "2026-12-12", exercise: "pushup", reps: 20 },
 ];
-assert.equal(getDailyTotals(streakLogs)["2026-12-22"].total, 40);
+const dailyTotals = getDailyTotals(streakLogs);
+assert.equal(dailyTotals["2026-12-22"].total, 40);
+assert.equal(dailyTotals["2026-12-22"].pullupSets, 1);
+assert.equal(dailyTotals["2026-12-22"].pushupSets, 1);
+
+const historyRows = buildDailyHistoryRows(streakLogs);
+assert.deepEqual(historyRows[0], {
+  date: "2026-12-23",
+  pullup: 10,
+  pushup: 0,
+  pullupSets: 1,
+  pushupSets: 0,
+  pullupDetails: ["10-1"],
+  pushupDetails: [],
+});
+assert.deepEqual(historyRows[1], {
+  date: "2026-12-22",
+  pullup: 10,
+  pushup: 30,
+  pullupSets: 1,
+  pushupSets: 1,
+  pullupDetails: ["10-1"],
+  pushupDetails: ["30-1"],
+});
+assert.equal(historyRows.at(-1).date, "2026-12-12");
+
+// Test thứ tự set theo thời gian thêm (logs lưu mới nhất ở đầu)
+const orderedLogs = [
+  { id: 2, date: "2026-12-25", exercise: "pullup", reps: 8 }, // set 2
+  { id: 1, date: "2026-12-25", exercise: "pullup", reps: 5 }, // set 1
+];
+assert.deepEqual(buildDailyHistoryRows(orderedLogs)[0].pullupDetails, ["5-1", "8-2"]);
 assert.deepEqual(computeStreaks(streakLogs, "2026-12-23"), {
   current: 3,
   best: 4,
