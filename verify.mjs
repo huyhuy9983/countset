@@ -127,6 +127,20 @@ const orderedLogs = [
   { id: 1, date: "2026-12-25", exercise: "pullup", reps: 5 }, // set 1
 ];
 assert.deepEqual(buildDailyHistoryRows(orderedLogs)[0].pullupDetails, ["5-1", "8-2"]);
+
+// Test nhập thủ công số set (không bắt buộc, validate & sắp xếp đúng)
+const s1 = addEntry([], { id: 20, date: "2026-12-26", exercise: "pushup", reps: 15, set: 3 });
+assert.equal(s1.ok, true);
+assert.equal(s1.entry.set, 3);
+const s2 = addEntry(s1.logs, { id: 21, date: "2026-12-26", exercise: "pushup", reps: 20, set: 1 });
+assert.equal(s2.ok, true);
+assert.deepEqual(buildDailyHistoryRows(s2.logs)[0].pushupDetails, ["20-1", "15-3"]);
+assert.equal(addEntry([], { date: "2026-12-26", exercise: "pushup", reps: 10, set: 0 }).ok, false);
+assert.equal(addEntry([], { date: "2026-12-26", exercise: "pushup", reps: 10, set: 1.5 }).ok, false);
+const backupWithSet = validateBackupData({ logs: s2.logs });
+assert.equal(backupWithSet.ok, true);
+assert.equal(backupWithSet.logs[0].set, 1);
+assert.equal(validateBackupData({ logs: [{ date: "2026-12-26", exercise: "pushup", reps: 10, set: -2 }] }).ok, false);
 assert.deepEqual(computeStreaks(streakLogs, "2026-12-23"), {
   current: 3,
   best: 4,

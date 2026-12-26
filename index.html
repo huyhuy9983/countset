@@ -333,9 +333,17 @@
 
     .form-grid {
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: 1.35fr 0.75fr 0.9fr;
       gap: 8px;
       margin-bottom: 10px;
+    }
+    @media (max-width: 420px) {
+      .form-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+      .form-grid input[type="date"] {
+        grid-column: 1 / -1;
+      }
     }
     input, button {
       font-family: inherit;
@@ -664,6 +672,7 @@
       <form id="repForm">
         <div class="form-grid">
           <input type="date" id="dateInput" aria-label="Ngày tháng" required />
+          <input type="number" id="setInput" inputmode="numeric" min="1" step="1" placeholder="Set..." aria-label="Số set" />
           <input type="number" id="repsInput" inputmode="numeric" min="1" step="1" placeholder="Số rep..." required />
         </div>
         <div class="quick-row">
@@ -706,7 +715,7 @@
       return totals;
     }
 
-    function addEntry(logs, { date, exercise, reps, id }) {
+    function addEntry(logs, { date, exercise, reps, set, id }) {
       const n = Number(reps);
       if (!DATE_KEY_RE.test(String(date || ""))) {
         return { ok: false, error: "Ngày tháng không hợp lệ." };
@@ -723,6 +732,13 @@
         exercise,
         reps: n,
       };
+      if (set !== undefined && set !== null && String(set).trim() !== "") {
+        const s = Number(set);
+        if (!Number.isInteger(s) || s <= 0) {
+          return { ok: false, error: "Số set phải là số nguyên dương." };
+        }
+        entry.set = s;
+      }
       return { ok: true, logs: [entry, ...logs], entry };
     }
 
@@ -812,18 +828,21 @@
     function buildDailyHistoryRows(logs) {
       const byDate = getDailyTotals(logs);
       const setsByDate = {};
-      // logs lưu mới nhất ở đầu => duyệt ngược để đánh số set 1, 2, 3 theo thứ tự tập
+      // logs lưu mới nhất ở đầu => duyệt ngược để đánh số tự động theo thứ tự tập
       for (let i = logs.length - 1; i >= 0; i--) {
         const item = logs[i];
         if (!setsByDate[item.date]) setsByDate[item.date] = { pullup: [], pushup: [] };
-        if (item.exercise === "pullup") {
-          const idx = setsByDate[item.date].pullup.length + 1;
-          setsByDate[item.date].pullup.push(`${item.reps}-${idx}`);
-        } else if (item.exercise === "pushup") {
-          const idx = setsByDate[item.date].pushup.length + 1;
-          setsByDate[item.date].pushup.push(`${item.reps}-${idx}`);
+        if (item.exercise === "pullup" || item.exercise === "pushup") {
+          const list = setsByDate[item.date][item.exercise];
+          const setNum = Number.isInteger(item.set) && item.set > 0 ? item.set : list.length + 1;
+          list.push({ setNum, reps: item.reps, order: list.length });
         }
       }
+      const formatList = (list) =>
+        list
+          .sort((a, b) => a.setNum - b.setNum || a.order - b.order)
+          .map((x) => `${x.reps}-${x.setNum}`);
+
       return Object.keys(byDate)
         .sort((a, b) => (a < b ? 1 : a > b ? -1 : 0))
         .map((date) => ({
@@ -832,8 +851,8 @@
           pushup: byDate[date].pushup,
           pullupSets: byDate[date].pullupSets,
           pushupSets: byDate[date].pushupSets,
-          pullupDetails: setsByDate[date]?.pullup ?? [],
-          pushupDetails: setsByDate[date]?.pushup ?? [],
+          pullupDetails: formatList(setsByDate[date]?.pullup ?? []),
+          pushupDetails: formatList(setsByDate[date]?.pushup ?? []),
         }));
     }
 
@@ -888,12 +907,20 @@
         if (!DATE_KEY_RE.test(String(item.date || "")) || !VALID_EXERCISES.has(item.exercise) || !Number.isInteger(n) || n <= 0) {
           return { ok: false, error: "Dữ liệu trong file JSON có dòng không hợp lệ." };
         }
-        cleanLogs.push({
+        const entry = {
           id: item.id ?? (Date.now() + Math.random()),
           date: item.date,
           exercise: item.exercise,
           reps: n,
-        });
+        };
+        if (item.set !== undefined && item.set !== null && String(item.set).trim() !== "") {
+          const s = Number(item.set);
+          if (!Number.isInteger(s) || s <= 0) {
+            return { ok: false, error: "Dữ liệu trong file JSON có số set không hợp lệ." };
+          }
+          entry.set = s;
+        }
+        cleanLogs.push(entry);
       }
       const hasGoals = data.goals && typeof data.goals === "object" && !Array.isArray(data.goals);
       return { ok: true, logs: cleanLogs, goals: hasGoals ? normalizeGoals(data.goals) : null };
@@ -1193,21 +1220,25 @@
     document.getElementById("repForm").addEventListener("submit", (e) => {
       e.preventDefault();
       const date = document.getElementById("dateInput").value;
+      const setInput = document.getElementById("setInput");
       const repsInput = document.getElementById("repsInput");
       const result = addEntry(logs, {
         date,
         exercise: selectedExercise,
         reps: Number(repsInput.value),
+        set: setInput.value,
       });
       if (!result.ok) {
         showStatus(result.error, true);
         return;
       }
       logs = result.logs;
+      setInput.value = "";
       repsInput.value = "";
       saveLogs();
       render();
-      showStatus(`Đã cộng +${result.entry.reps} rep ${selectedExercise === "pullup" ? "Pull-up" : "Push-up"}.`);
+      const setNote = result.entry.set ? ` (set ${result.entry.set})` : "";
+      showStatus(`Đã cộng +${result.entry.reps} rep ${selectedExercise === "pullup" ? "Pull-up" : "Push-up"}${setNote}.`);
     });
 
     document.getElementById("goalForm").addEventListener("submit", (e) => {
