@@ -731,16 +731,21 @@
     }
 
     function normalizeGoal(raw) {
-      if (!raw || typeof raw !== "object") return { target: 0, deadline: "" };
+      if (!raw || typeof raw !== "object") return { target: 0, deadline: "", baseline: 0 };
       const n = Number(raw.target);
       const target = Number.isInteger(n) && n > 0 ? n : 0;
       const deadline = DATE_KEY_RE.test(String(raw.deadline || "")) ? String(raw.deadline) : "";
-      return { target, deadline };
+      const b = Number(raw.baseline);
+      const baseline = Number.isInteger(b) && b > 0 ? b : 0;
+      return { target, deadline, baseline };
     }
 
     function normalizeGoals(raw) {
       if (!raw || typeof raw !== "object") {
-        return { pullup: { target: 0, deadline: "" }, pushup: { target: 0, deadline: "" } };
+        return {
+          pullup: { target: 0, deadline: "", baseline: 0 },
+          pushup: { target: 0, deadline: "", baseline: 0 },
+        };
       }
       return {
         pullup: normalizeGoal(raw.pullup),
@@ -759,11 +764,12 @@
     function computeGoalProgress(logs, exercise, goal, todayKey) {
       const g = normalizeGoal(goal);
       if (g.target <= 0) return null;
-      let current = 0;
+      let totalInRange = 0;
       for (const item of logs) {
         if (item.exercise !== exercise) continue;
-        if (!g.deadline || item.date <= g.deadline) current += item.reps;
+        if (!g.deadline || item.date <= g.deadline) totalInRange += item.reps;
       }
+      const current = Math.max(0, totalInRange - g.baseline);
       const remaining = Math.max(0, g.target - current);
       const percent = Math.min(100, Math.round((current / g.target) * 100));
       const daysLeft = g.deadline ? diffDateKeys(todayKey, g.deadline) : null;
@@ -773,6 +779,8 @@
       return {
         target: g.target,
         deadline: g.deadline,
+        baseline: g.baseline,
+        totalInRange,
         current,
         remaining,
         percent,
@@ -825,7 +833,7 @@
           };
           nextCompleted.unshift(record);
           completedNow.push(record);
-          nextGoals[exercise] = { target: 0, deadline: "" };
+          nextGoals[exercise] = { target: 0, deadline: "", baseline: progress.totalInRange };
         }
       }
       return { goals: nextGoals, completedGoals: nextCompleted, completedNow };
@@ -1345,10 +1353,12 @@
         pullup: {
           target: document.getElementById("goalPullTarget").value,
           deadline: document.getElementById("goalPullDeadline").value,
+          baseline: goals.pullup.baseline,
         },
         pushup: {
           target: document.getElementById("goalPushTarget").value,
           deadline: document.getElementById("goalPushDeadline").value,
+          baseline: goals.pushup.baseline,
         },
       });
       syncGoalInputs();

@@ -76,11 +76,11 @@ assert.equal(validateBackupData(null).ok, false);
 assert.equal(validateBackupData({ logs: [{ date: "2026-12-18", exercise: "pullup", reps: -5 }] }).ok, false);
 
 // 5. Test separate goals & streak
-assert.deepEqual(normalizeGoal({ target: 1000, deadline: "2026-12-31" }), { target: 1000, deadline: "2026-12-31" });
-assert.deepEqual(normalizeGoal({ target: -10, deadline: "bad-date" }), { target: 0, deadline: "" });
+assert.deepEqual(normalizeGoal({ target: 1000, deadline: "2026-12-31" }), { target: 1000, deadline: "2026-12-31", baseline: 0 });
+assert.deepEqual(normalizeGoal({ target: -10, deadline: "bad-date" }), { target: 0, deadline: "", baseline: 0 });
 assert.deepEqual(normalizeGoals({ pullup: { target: 100, deadline: "2026-12-31" }, pushup: { target: 300, deadline: "" } }), {
-  pullup: { target: 100, deadline: "2026-12-31" },
-  pushup: { target: 300, deadline: "" },
+  pullup: { target: 100, deadline: "2026-12-31", baseline: 0 },
+  pushup: { target: 300, deadline: "", baseline: 0 },
 });
 assert.equal(diffDateKeys("2026-12-23", "2026-12-31"), 8);
 assert.equal(diffDateKeys("2026-12-31", "2026-12-23"), -8);
@@ -149,6 +149,8 @@ assert.equal(computeGoalProgress(streakLogs, "pullup", { target: 0, deadline: "2
 assert.deepEqual(computeGoalProgress(streakLogs, "pullup", { target: 50, deadline: "2026-12-31" }, "2026-12-23"), {
   target: 50,
   deadline: "2026-12-31",
+  baseline: 0,
+  totalInRange: 25,
   current: 25,
   remaining: 25,
   percent: 50,
@@ -159,6 +161,8 @@ assert.deepEqual(computeGoalProgress(streakLogs, "pullup", { target: 50, deadlin
 assert.deepEqual(computeGoalProgress(streakLogs, "pushup", { target: 100, deadline: "2026-12-31" }, "2026-12-23"), {
   target: 100,
   deadline: "2026-12-31",
+  baseline: 0,
+  totalInRange: 110,
   current: 110,
   remaining: 0,
   percent: 100,
@@ -176,8 +180,8 @@ const backupWithGoals = validateBackupData({
 });
 assert.equal(backupWithGoals.ok, true);
 assert.deepEqual(backupWithGoals.goals, {
-  pullup: { target: 500, deadline: "2026-12-31" },
-  pushup: { target: 1000, deadline: "2027-01-31" },
+  pullup: { target: 500, deadline: "2026-12-31", baseline: 0 },
+  pushup: { target: 1000, deadline: "2027-01-31", baseline: 0 },
 });
 assert.equal(validateBackupData({ logs }).goals, null);
 assert.equal(validateBackupData({ logs }).completedGoals, null);
@@ -199,8 +203,17 @@ assert.equal(completedResult.completedNow[0].target, 50);
 assert.equal(completedResult.completedNow[0].achieved, 55);
 assert.equal(completedResult.completedNow[0].deadline, "2027-01-10");
 assert.equal(completedResult.completedNow[0].completedAt, "2027-01-01");
-assert.deepEqual(completedResult.goals.pullup, { target: 0, deadline: "" });
-assert.deepEqual(completedResult.goals.pushup, { target: 100, deadline: "2027-01-10" });
+assert.deepEqual(completedResult.goals.pullup, { target: 0, deadline: "", baseline: 55 });
+assert.deepEqual(completedResult.goals.pushup, { target: 100, deadline: "2027-01-10", baseline: 0 });
+// Đặt goal mới sau khi hoàn thành phải bắt đầu tính từ 0 (không cộng lại 55 rep cũ)
+const nextPullProgress = computeGoalProgress(
+  goalLogs,
+  "pullup",
+  { target: 100, deadline: "2027-02-01", baseline: completedResult.goals.pullup.baseline },
+  "2027-01-01"
+);
+assert.equal(nextPullProgress.current, 0);
+assert.equal(nextPullProgress.percent, 0);
 
 const backupCompleted = validateBackupData({ logs, goals: activeGoals, completedGoals: completedResult.completedGoals });
 assert.equal(backupCompleted.ok, true);
