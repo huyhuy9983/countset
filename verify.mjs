@@ -17,13 +17,15 @@ const {
   normalizeGoals,
   diffDateKeys,
   computeGoalProgress,
+  normalizeCompletedGoals,
+  checkAndCompleteGoals,
   shiftDateKey,
   getDailyTotals,
   buildDailyHistoryRows,
   computeStreaks,
   buildMonthGrid,
 } = new Function(
-  `${match[0]}\nreturn { computeTotals, addEntry, removeEntry, validateBackupData, normalizeGoal, normalizeGoals, diffDateKeys, computeGoalProgress, shiftDateKey, getDailyTotals, buildDailyHistoryRows, computeStreaks, buildMonthGrid };`
+  `${match[0]}\nreturn { computeTotals, addEntry, removeEntry, validateBackupData, normalizeGoal, normalizeGoals, diffDateKeys, computeGoalProgress, normalizeCompletedGoals, checkAndCompleteGoals, shiftDateKey, getDailyTotals, buildDailyHistoryRows, computeStreaks, buildMonthGrid };`
 )();
 
 const fullScript = html.match(/<script>([\s\S]*?)<\/script>/);
@@ -178,6 +180,32 @@ assert.deepEqual(backupWithGoals.goals, {
   pushup: { target: 1000, deadline: "2027-01-31" },
 });
 assert.equal(validateBackupData({ logs }).goals, null);
+assert.equal(validateBackupData({ logs }).completedGoals, null);
+
+// Test tự động lưu mục tiêu đã hoàn thành và reset goal về mặc định
+const goalLogs = [
+  { id: 30, date: "2026-12-30", exercise: "pullup", reps: 30 },
+  { id: 31, date: "2027-01-01", exercise: "pullup", reps: 25 },
+  { id: 32, date: "2027-01-01", exercise: "pushup", reps: 40 },
+];
+const activeGoals = {
+  pullup: { target: 50, deadline: "2027-01-10" },
+  pushup: { target: 100, deadline: "2027-01-10" },
+};
+const completedResult = checkAndCompleteGoals(goalLogs, activeGoals, [], "2027-01-01");
+assert.equal(completedResult.completedNow.length, 1);
+assert.equal(completedResult.completedNow[0].exercise, "pullup");
+assert.equal(completedResult.completedNow[0].target, 50);
+assert.equal(completedResult.completedNow[0].achieved, 55);
+assert.equal(completedResult.completedNow[0].deadline, "2027-01-10");
+assert.equal(completedResult.completedNow[0].completedAt, "2027-01-01");
+assert.deepEqual(completedResult.goals.pullup, { target: 0, deadline: "" });
+assert.deepEqual(completedResult.goals.pushup, { target: 100, deadline: "2027-01-10" });
+
+const backupCompleted = validateBackupData({ logs, goals: activeGoals, completedGoals: completedResult.completedGoals });
+assert.equal(backupCompleted.ok, true);
+assert.equal(backupCompleted.completedGoals.length, 1);
+assert.equal(normalizeCompletedGoals([{ exercise: "pullup", target: -1, achieved: 10, completedAt: "2027-01-01" }]).length, 0);
 
 const dec2026 = buildMonthGrid(2026, 11); // 2026-12-01 là Thứ 3 => 1 ô null đầu tháng
 assert.equal(dec2026[0], null);

@@ -678,6 +678,12 @@
       </div>
       <div id="historyWrap"></div>
     </section>
+    <section class="card">
+      <div class="history-head">
+        <div class="history-title">Mục tiêu đã hoàn thành</div>
+      </div>
+      <div id="completedGoalsWrap"></div>
+    </section>
     </div>
   </main>
 
@@ -774,6 +780,55 @@
         perDay,
         done: current >= g.target,
       };
+    }
+
+    function normalizeCompletedGoals(raw) {
+      if (!Array.isArray(raw)) return [];
+      const out = [];
+      for (const item of raw) {
+        if (!item || typeof item !== "object") continue;
+        const target = Number(item.target);
+        const achieved = Number(item.achieved);
+        const completedAt = String(item.completedAt || "");
+        if (!VALID_EXERCISES.has(item.exercise) || !Number.isInteger(target) || target <= 0 || !Number.isInteger(achieved) || achieved <= 0 || !DATE_KEY_RE.test(completedAt)) {
+          continue;
+        }
+        const deadline = DATE_KEY_RE.test(String(item.deadline || "")) ? String(item.deadline) : "";
+        out.push({
+          id: item.id ?? (Date.now() + Math.random()),
+          exercise: item.exercise,
+          target,
+          achieved,
+          deadline,
+          completedAt,
+        });
+      }
+      return out;
+    }
+
+    function checkAndCompleteGoals(logs, goals, completedGoals, completedAt) {
+      const nextGoals = normalizeGoals(goals);
+      const nextCompleted = normalizeCompletedGoals(completedGoals);
+      const completedNow = [];
+      for (const exercise of ["pullup", "pushup"]) {
+        const g = nextGoals[exercise];
+        if (g.target <= 0) continue;
+        const progress = computeGoalProgress(logs, exercise, g, completedAt);
+        if (progress && progress.done) {
+          const record = {
+            id: Date.now() + Math.random(),
+            exercise,
+            target: g.target,
+            achieved: progress.current,
+            deadline: g.deadline,
+            completedAt,
+          };
+          nextCompleted.unshift(record);
+          completedNow.push(record);
+          nextGoals[exercise] = { target: 0, deadline: "" };
+        }
+      }
+      return { goals: nextGoals, completedGoals: nextCompleted, completedNow };
     }
 
     function shiftDateKey(dateKey, deltaDays) {
@@ -890,7 +945,13 @@
         });
       }
       const hasGoals = data.goals && typeof data.goals === "object" && !Array.isArray(data.goals);
-      return { ok: true, logs: cleanLogs, goals: hasGoals ? normalizeGoals(data.goals) : null };
+      const hasCompleted = Array.isArray(data.completedGoals);
+      return {
+        ok: true,
+        logs: cleanLogs,
+        goals: hasGoals ? normalizeGoals(data.goals) : null,
+        completedGoals: hasCompleted ? normalizeCompletedGoals(data.completedGoals) : null,
+      };
     }
     // --- CORE LOGIC END ---
 
@@ -912,20 +973,24 @@
       const emptyGoals = normalizeGoals(null);
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return { logs: [], goals: emptyGoals };
+        if (!raw) return { logs: [], goals: emptyGoals, completedGoals: [] };
         const parsed = JSON.parse(raw);
         const checked = validateBackupData(parsed);
         return checked.ok
-          ? { logs: checked.logs, goals: checked.goals ?? emptyGoals }
-          : { logs: [], goals: emptyGoals };
+          ? {
+              logs: checked.logs,
+              goals: checked.goals ?? emptyGoals,
+              completedGoals: checked.completedGoals ?? [],
+            }
+          : { logs: [], goals: emptyGoals, completedGoals: [] };
       } catch {
-        return { logs: [], goals: emptyGoals };
+        return { logs: [], goals: emptyGoals, completedGoals: [] };
       }
     }
 
     function saveLogs() {
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, logs, goals }));
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, logs, goals, completedGoals }));
       } catch (err) {
         showStatus("Không thể lưu dữ liệu: " + err.message, true);
       }
@@ -948,7 +1013,70 @@
     const initialState = loadState();
     let logs = initialState.logs;
     let goals = initialState.goals;
+    let completedGoals = initialState.completedGoals;
+    const initCheck = checkAndCompleteGoals(logs, goals, completedGoals, todayKey);
+    if (initCheck.completedNow.length > 0) {
+      goals = initCheck.goals;
+      completedGoals = initCheck.completedGoals;
+      saveLogs();
+    }
     let goalFormOpen = !(goals.pullup.target > 0 || goals.pushup.target > 0);
+
+    function applyGoalCompletion(completedAt) {
+      const checked = checkAndCompleteGoals(logs, goals, completedGoals, completedAt);
+      if (checked.completedNow.length > 0) {
+        goals = checked.goals;
+        completedGoals = checked.completedGoals;
+        syncGoalInputs();
+        goalFormOpen = !(goals.pullup.target > 0 || goals.pushup.target > 0);
+        syncGoalFormVisibility();
+      }
+      return checked.completedNow;
+    }
+
+    function renderCompletedGoals() {
+      const wrap = document.getElementById("completedGoalsWrap");
+      if (completedGoals.length === 0) {
+        wrap.innerHTML = `<div class="empty">Chưa có mục tiêu nào hoàn thành.</div>`;
+        return;
+      }
+      const table = document.createElement("table");
+      table.innerHTML = `
+        <thead>
+          <tr>
+            <th>Bài tập</th>
+            <th class="num">Kết quả</th>
+            <th class="act">Hoàn thành</th>
+          </tr>
+        </thead>
+      `;
+      const tbody = document.createElement("tbody");
+      completedGoals.forEach((item) => {
+        const tr = document.createElement("tr");
+
+        const tdEx = document.createElement("td");
+        const badge = document.createElement("span");
+        badge.className = `badge ${item.exercise}`;
+        badge.textContent = item.exercise === "pullup" ? "Pull-up" : "Push-up";
+        tdEx.appendChild(badge);
+
+        const tdRes = document.createElement("td");
+        tdRes.className = "reps-cell num";
+        tdRes.textContent = `${item.achieved}/${item.target}`;
+
+        const tdTime = document.createElement("td");
+        tdTime.className = "act";
+        tdTime.textContent = item.deadline
+          ? `${formatDisplayDate(item.completedAt)} (mốc ${formatDisplayDate(item.deadline)})`
+          : formatDisplayDate(item.completedAt);
+
+        tr.append(tdEx, tdRes, tdTime);
+        tbody.appendChild(tr);
+      });
+      table.appendChild(tbody);
+      wrap.innerHTML = "";
+      wrap.appendChild(table);
+    }
 
     function syncGoalFormVisibility() {
       document.getElementById("goalForm").hidden = !goalFormOpen;
@@ -1066,6 +1194,7 @@
       renderExerciseGoal("pull", "pullup", goals.pullup);
       renderExerciseGoal("push", "pushup", goals.pushup);
       renderCalendar();
+      renderCompletedGoals();
 
       const rows = buildDailyHistoryRows(logs);
       const wrap = document.getElementById("historyWrap");
@@ -1198,9 +1327,16 @@
       }
       logs = result.logs;
       repsInput.value = "";
+      const doneNow = applyGoalCompletion(date);
       saveLogs();
       render();
-      showStatus(`Đã cộng +${result.entry.reps} rep ${selectedExercise === "pullup" ? "Pull-up" : "Push-up"}.`);
+      const baseMsg = `Đã cộng +${result.entry.reps} rep ${selectedExercise === "pullup" ? "Pull-up" : "Push-up"}.`;
+      if (doneNow.length > 0) {
+        const names = doneNow.map((x) => `${x.exercise === "pullup" ? "Pull-up" : "Push-up"} (${x.target} rep)`).join(", ");
+        showStatus(`${baseMsg} Đã hoàn thành mục tiêu ${names} và lưu vào Lịch sử!`);
+      } else {
+        showStatus(baseMsg);
+      }
     });
 
     document.getElementById("goalForm").addEventListener("submit", (e) => {
@@ -1216,11 +1352,17 @@
         },
       });
       syncGoalInputs();
+      const doneNow = applyGoalCompletion(todayKey);
       goalFormOpen = false;
       syncGoalFormVisibility();
       saveLogs();
       render();
-      showStatus("Đã lưu mục tiêu Pull-up & Push-up.");
+      if (doneNow.length > 0) {
+        const names = doneNow.map((x) => `${x.exercise === "pullup" ? "Pull-up" : "Push-up"} (${x.target} rep)`).join(", ");
+        showStatus(`Đã hoàn thành ngay mục tiêu ${names} và lưu vào Lịch sử!`);
+      } else {
+        showStatus("Đã lưu mục tiêu Pull-up & Push-up.");
+      }
     });
 
     document.getElementById("prevMonthBtn").addEventListener("click", () => {
@@ -1236,7 +1378,7 @@
     });
 
     document.getElementById("exportBtn").addEventListener("click", () => {
-      const payload = { version: 1, exportedAt: new Date().toISOString(), logs, goals };
+      const payload = { version: 1, exportedAt: new Date().toISOString(), logs, goals, completedGoals };
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
@@ -1273,6 +1415,9 @@
           syncGoalInputs();
           goalFormOpen = !(goals.pullup.target > 0 || goals.pushup.target > 0);
           syncGoalFormVisibility();
+        }
+        if (checked.completedGoals) {
+          completedGoals = checked.completedGoals;
         }
         saveLogs();
         render();
